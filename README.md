@@ -4,6 +4,63 @@ Este repositório contém os códigos desenvolvidos no projeto: Sistema de Irrig
 ### Resumo do Projeto
 Este projeto visa desenvolver um sistema automatizado de irrigação para a Horta Agroflorestal (HortIf) do IFSP-Campus Registro, visando a vulnerabilidade do manejo hídrico manual durante recessos e fins de semana, que compromete a produtividade das culturas devido ao estresse hídrico. A solução proposta integra tecnologias IoT com o método de Penman-Monteith (FAO) para o cálculo preciso da Evapotranspiração da Cultura (ET0), garantindo uma reposição hídrica eficiente através de uma API desenvolvida em Python que gerencia a comunicação entre sensores meteorológicos, o sistema de controle e um dashboard web responsivo para monitoramento em tempo real. Além de otimizar o uso de recursos, o projeto possui uma forte dimensão socioeducativa ao servir como laboratório pedagógico multidisciplinar, com previsão de conclusão para outubro de 2026, quando serão validados os dados quantitativos de consumo e a eficiência do sistema em garantir a saúde vegetal e a estabilidade produtiva do espaço agroflorestal.
 
+# Estrutura do Repositório
+
+Guia rápido para quem for continuar o projeto. Os comandos devem ser executados a partir da **raiz** do repositório.
+
+### Fluxo dos dados
+
+```mermaid
+flowchart TD
+    A[Open-Meteo<br/>dados meteorológicos por hora] --> B[app/data.py<br/>busca e tratamento]
+    B --> C[app/calculo.py<br/>Penman-Monteith: ET0 e ETc]
+    C --> D[app/pipeline.py<br/>junta tudo + cache de 10 min]
+    D --> E[app/main.py<br/>API FastAPI no Render]
+    D --> F[scripts/gerar_dados.py<br/>gera dados.json]
+    F --> G[GitHub Actions<br/>atualiza a cada hora]
+    E --> H[Dashboard<br/>index.html + script.js + style.css]
+    G --> H
+    E --> I[scripts/medir_latencia.py<br/>saidas/resultados_latencia.csv]
+```
+
+### Pastas e arquivos
+
+```text
+IF_API/
+├── app/                      # API e cálculo (núcleo do sistema)
+│   ├── __init__.py
+│   ├── main.py               # rotas: /saude, /clima/diario, /clima/horario, /irrigacao/etc, /diagnostico
+│   ├── pipeline.py           # processar_clima(): orquestra busca, tratamento, ET0/ETc e cache
+│   ├── data.py               # busca na Open-Meteo, tratamento e agregação diária
+│   └── calculo.py            # Penman-Monteith (ET0), ETc = ET0 x Kc, Kc por cultura
+├── scripts/                  # ferramentas executadas manualmente ou pelo Actions
+│   ├── gerar_dados.py        # gera o dados.json da dashboard
+│   └── medir_latencia.py     # mede tempo de resposta da API
+├── docs/                  # localização dos arquivos da dashboard 
+│   ├── index.html                # dashboard (GitHub Pages)
+│   ├── script.js                 # lógica da dashboard
+│   ├── style.css                 # estilo da dashboard
+│   └── dados.json                # dados lidos pela dashboard
+├── saidas/                   # resultados gerados (CSV, XLSX)
+├── .github/workflows/
+│   └── atualizar-dados.yml   # rotina horária que atualiza o dados.json
+├── requirements.txt          # dependências Python
+└── README.md                 # este diário
+```
+
+
+### Comandos principais
+
+| Ação | Comando |
+|---|---|
+| Instalar dependências | `python -m pip install -r requirements.txt` |
+| Rodar a API localmente | `python -m uvicorn app.main:app --reload` (documentação em `/docs`) |
+| Gerar o `dados.json` | `python -m scripts.gerar_dados` |
+| Medir latência | `python -m scripts.medir_latencia URL 5` |
+| Start Command no Render | `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+
+> Os imports dentro de `app/` usam o prefixo `app.` (ex.: `from app.pipeline import processar_clima`). Por isso os comandos usam `python -m` na raiz.
+
 # Diário do Projeto
 
 <details>
