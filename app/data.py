@@ -10,9 +10,11 @@ def obtemDados(past_days: int=7) -> dict:
         "hourly": "temperature_2m,relative_humidity_2m,wind_speed_10m,shortwave_radiation",
         "timezone": "America/Sao_Paulo",
         "past_days": past_days,
-        "forescast_days":1,
+        "forecast_days": 1,
     }
     resp = requests.get(url, params=params, timeout=15)
+    if resp.status_code == 429:
+        raise requests.HTTPError(f"429 da Open-Meteo: {resp.text[:200]}", response=resp)
     resp.raise_for_status()
     print(url)
     return resp.json()

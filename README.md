@@ -175,3 +175,163 @@ Este projeto visa desenvolver um sistema automatizado de irrigação para a Hort
     - A confirmar intervalo de dias a ser apresentado no protótipo
 </details>
 
+  
+<details>
+    <summary>03/11/2026</summary>
+
+- Pós-FECIVALE: apresentações concluídas, projeto elogiado (sem premiação)
+- Início da migração para FASTAPI
+- Definido o **Render** (plano gratuito) como serviço para rodar a API, com objetivo de medir tempo de resposta e leitura dos dados (útil para comprovação no artigo)
+- Criados (com o Claude):
+    - 'pipeline.py' (busca na Open-Meteo, tratamento, agregação, cálculo de ET0/ETc e cache de 10 min)
+    - 'main.py' (rotas da API, CORS e cabeçalho de tempo de resposta)
+    - 'medir_latencia.py' (mede o tempo de resposta e grava CSV)
+    - 'requirements.txt' atualizado (fastapi, uvicorn, pandas, requests, openpyxl)
+- Rotas criadas: '/saude', '/clima/diario', '/irrigacao/etc', '/diagnostico'
+- Código testado com dados simulados (o ambiente de teste não acessava a Open-Meteo)
+
+
+- Protótipo da FECIVALE:
+    - Bibliotecas
+        - Pandas (analise, limpeza, exploração e manipulação de dados)
+        - Requests (utilizado para coletar dados da API)
+        - Mathe (biblioteca para calculos matemáticos)
+        - Openpyxl (integração pyhton e excel)
+        - FastAPI e Uvicorn (API e servidor)
+
+- Pendencias:
+    - [Definido] Serviço para rodar a API: Render (gratuito)
+    - [Concluido] integração a dashboard
+    - [A fazer] documento explicando o código parte a parte
+    - [EM ANDAMENTO] migração para FASTAPI
+    - [A fazer] medir latência no Render
+
+- Nota:
+    - Render gratuito "dorme" após ~15 min sem acesso (partida a frio) e o disco é efêmero
+    - Por isso o banco (SQLite) precisará ser reavaliado
+</details>
+  
+<details>
+    <summary>09/11/2026</summary>
+
+- Gerado resumo em .md ('resumo_projeto_hortif.md') com decisões, hipóteses debatidas, pendências, problemas resolvidos e um prompt de continuidade para chats futuros
+- Identificada limitação do cálculo: o Penman-Monteith do protótipo usa radiação solar (Rs) no lugar da radiação líquida (Rn)
+
+
+- Pendencias:
+    - [A fazer] validar ET0 com Rn (comparar com 'et0_fao_evapotranspiration' da Open-Meteo)
+    - [A fazer] confirmar altitude, coordenadas e Kc reais da horta
+
+- Nota:
+    - Os valores de ET0 atuais servem para demonstração; a validação fica para depois
+</details>
+  
+<details>
+    <summary>12/11/2026</summary>
+
+- Criado o endpoint '/clima/horario' (variáveis por hora, filtrando horas futuras no fuso America/Sao_Paulo)
+- ET0 permanece calculada em base diária
+
+
+- Pendencias:
+    - [Concluido] receber variáveis por hora
+    - [A fazer] ligar a dashboard à API
+
+- Nota:
+    - O gráfico da dashboard poderá usar os dados horários quando a integração for feita
+</details>
+  
+<details>
+    <summary>23/11/2026</summary>
+
+- Reorganização do repositório em pastas, para facilitar o entendimento de futuros substitutos:
+    - 'app/' (API e cálculo: main, pipeline, calculo, data)
+    - 'scripts/' (gerar_dados, medir_latencia)
+    - 'saidas/' (resultados em CSV)
+- Ajuste dos imports (`from app.pipeline import ...`) e dos comandos (`python -m uvicorn app.main:app`, `python -m scripts.medir_latencia URL`)
+
+
+- Erros encontrados:
+    - `git mv` falhou ('not under version control') em arquivos ainda não versionados -> usado `mv`
+    - `uvicorn: command not found` -> `python -m pip install -r requirements.txt` e `python -m uvicorn ...`
+
+
+- Pendencias:
+    - [Concluido] organização em pastas
+    - [A fazer] corrigir imports após a reorganização
+
+- Nota:
+    - Os comandos agora devem ser executados a partir da raiz do projeto
+</details>
+  
+<details>
+    <summary>24/11/2026</summary>
+
+- Correção dos imports após a reorganização
+- Erro `No module named 'pipeline'` -> trocado por `from app.pipeline import processar_clima` (e demais imports com prefixo `app.`)
+
+
+- Pendencias:
+    - [Concluido] corrigir imports após a reorganização
+    - [A fazer] testar a API localmente
+</details>
+  
+<details>
+    <summary>25/11/2026</summary>
+
+- API funcionando localmente, sem erros ('/docs' e rotas respondendo)
+- Erros 404 em '/' e '/favicon.ico' são esperados (não há rota nessas URLs); acesso pela documentação em '/docs'
+- 'app/__init__.py' e 'app/main.py' não haviam sido enviados ao GitHub -> `git add`, commit e push, corrigido
+- Merge, commit e push realizados
+- Deploy no Render (Build Command com `pip install -r requirements.txt`; Start Command com `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`)
+- Erro em '/diagnostico': `429 Too Many Requests` da Open-Meteo, com parâmetro digitado errado (`forescast_days`)
+    - Hipótese: limite por IP compartilhado no Render (plano gratuito da Open-Meteo: 600/min, 5.000/h, 10.000/dia)
+    - Defesas sugeridas: tentativas automáticas (retry) e cache de reserva quando a Open-Meteo falhar
+
+
+- Pendencias:
+    - [Concluido] testar a API localmente
+    - [Concluido] deploy no Render
+    - [A confirmar] correção de `forecast_days` em 'app/data.py'
+    - [A confirmar] retry e cache de reserva implementados
+    - [A confirmar] GitHub Pages apontando para '/docs' e workflow ajustado ('python -m scripts.gerar_dados', 'docs/dados.json')
+
+- Nota:
+    - O erro 429 pode voltar em horários de maior uso do IP compartilhado
+</details>
+  
+<details>
+    <summary>04/12/2026</summary>
+
+- Render respondendo normalmente
+- '/diagnostico' (endpoints comentados removidos de 'scripts/medir_latencia.py'):
+    - 1º teste: open_meteo_ms 129 | processamento_ms 85
+    - 2º teste: open_meteo_ms 282 | processamento_ms 11
+- Medição de latência (5 repetições por endpoint, API já "acordada", salvo em 'saidas/resultados_latencia.csv'):
+
+| Endpoint | Média (ms) | Mediana (ms) | p95 (ms) | Máx (ms) | Falhas |
+|---|---|---|---|---|---|
+| /saude | 458 | 286 | 754 | 754 | 0/5 |
+| /clima/diario | 402 | 286 | 655 | 655 | 0/5 |
+| /clima/diario?forcar=true | 637 | 507 | 868 | 868 | 0/5 |
+| /irrigacao/etc | 436 | 310 | 648 | 648 | 0/5 |
+
+- Todas as 20 requisições responderam abaixo de 5 s (100%), sem falhas
+- Observação: '/clima/diario' (com cache) e '/saude' ficaram próximas; `forcar=true` é mais lento por consultar a Open-Meteo novamente
+
+
+- Pendencias:
+    - [A fazer] medir a partida a frio (acesso após mais de 15 min sem requisições)
+    - [A fazer] repetir as medições em outros horários e na rede do campus
+    - [A fazer] definir banco de dados (SQLite não persiste no disco efêmero do Render gratuito; avaliar banco externo)
+    - [A fazer] sincronização com Google Sheets (pull)
+    - [A fazer] recebimento de dados do ESP32 (POST) e comando de acionamento (o firmware deve fechar a válvula por tempo máximo)
+    - [A fazer] balanço hídrico e limiar de irrigação
+    - [A fazer] ligar a dashboard à API
+    - [A fazer] validar ET0 com Rn, altitude, coordenadas e Kc reais
+    - [A fazer] atualizar o artigo com os resultados de latência
+
+- Nota:
+    - Medições feitas em regime normal (sem partida a frio); os resultados dependem do horário e da rede
+    - Limites da Open-Meteo (plano gratuito): 600/min, 5.000/h e 10.000/dia por IP
+</details>

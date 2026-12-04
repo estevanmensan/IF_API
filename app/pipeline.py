@@ -1,6 +1,7 @@
 """Orquestra o fluxo: Open-Meteo -> tratamento -> série horária + agregação diária -> ET0/ETc.
 Devolve os dados prontos (não grava arquivos) e guarda um cache em memória."""
 import time
+import requests
 from datetime import datetime, timezone
 
 from app.data import obtemDados, dictDados, agregar_diario
@@ -11,6 +12,14 @@ CACHE_SEGUNDOS = 600   # 10 min; a Open-Meteo atualiza os dados de hora em hora
 
 _cache = {}
 
+def _buscar_com_tentativas(dias, tentativas=3):
+    for n in range(tentativas):
+        try:
+            return obtemDados(dias)
+        except requests.RequestException:
+            if n == tentativas - 1:
+                raise
+            time.sleep(2 ** n)   # espera 1 s e depois 2 s
 
 def processar_clima(dias: int = 7, forcar: bool = False) -> dict:
     guardado = _cache.get(dias)
@@ -20,7 +29,14 @@ def processar_clima(dias: int = 7, forcar: bool = False) -> dict:
         return resultado
 
     t0 = time.perf_counter()
-    bruto = obtemDados(dias)                       # chamada à Open-Meteo
+    try:
+        bruto = _buscar_com_tentativas(dias)                       # chamada à Open-Meteo
+    except requests.RequestException:
+        if guardado:
+            resultado = dict(guardado["resultado"])
+            resultado["meta"] = {**resultado["meta"], "origem": "cache_vencido"}
+            return resultado
+        raise
     t1 = time.perf_counter()
 
     horario = dictDados(bruto)                     # uma linha por hora (já tratada)
